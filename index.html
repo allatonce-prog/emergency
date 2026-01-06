@@ -1,0 +1,124 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <meta name="theme-color" content="#b00020" />
+  <meta name="description" content="iALERT Pantukan: A Mobile Emergency Response Application Using Real-Time Location Tracking and Photo Verification System." />
+
+  <title>iALERT Pantukan</title>
+
+  <link rel="manifest" href="./manifest.json" />
+  <link rel="icon" href="./icons/icon-192.svg" type="image/svg+xml" />
+
+  <!-- iOS PWA support -->
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="iALERT" />
+
+  <link href="https://api.mapbox.com/mapbox-gl-js/v3.6.2/mapbox-gl.css" rel="stylesheet" />
+  <link rel="stylesheet" href="./styles.css" />
+</head>
+<body>
+  <header class="app-header">
+    <div class="brand">
+      <div class="brand__title">iALERT Pantukan</div>
+      <div class="brand__subtitle">Emergency Response • Real-Time Location • Photo Verification</div>
+    </div>
+    <button id="installBtn" class="btn btn--ghost" hidden>Install</button>
+  </header>
+
+  <main class="app-main">
+    <section class="panel panel--primary">
+      <div class="status-row">
+        <div>
+          <div class="label">Connection</div>
+          <div id="netStatus" class="value">Checking…</div>
+        </div>
+        <div>
+          <div class="label">GPS</div>
+          <div id="gpsStatus" class="value">Idle</div>
+        </div>
+      </div>
+
+      <button id="emergencyBtn" class="emergency-btn" type="button" aria-label="Emergency Alert">
+        <div class="emergency-btn__title">EMERGENCY</div>
+        <div id="emergencyBtnSubtitle" class="emergency-btn__subtitle">Tap once to start</div>
+      </button>
+
+      <div id="emergencyControls" class="controls" hidden>
+        <button id="endEmergencyBtn" class="btn btn--danger" type="button">End Emergency</button>
+        <button id="sendAlertBtn" class="btn btn--primary" type="button">Send Alert</button>
+      </div>
+
+      <div id="feedback" class="feedback" role="status" aria-live="polite"></div>
+    </section>
+
+    <section class="panel">
+      <div class="panel__title">Your Location</div>
+
+      <div class="map-wrap">
+        <div id="map" class="map" aria-label="Map"></div>
+        <div class="map-overlay">
+          <button id="zoomInBtn" class="map-btn" type="button" aria-label="Zoom in">+</button>
+          <button id="zoomOutBtn" class="map-btn" type="button" aria-label="Zoom out">−</button>
+          <button id="recenterBtn" class="map-btn" type="button" aria-label="Recenter">◎</button>
+        </div>
+        <div id="mapOfflineHint" class="map-hint" hidden>Offline: 3D map requires internet. Alerts will still be queued.</div>
+      </div>
+
+      <div class="kv">
+        <div>
+          <div class="label">Latitude</div>
+          <div id="latVal" class="value">—</div>
+        </div>
+        <div>
+          <div class="label">Longitude</div>
+          <div id="lonVal" class="value">—</div>
+        </div>
+        <div>
+          <div class="label">Accuracy</div>
+          <div id="accVal" class="value">—</div>
+        </div>
+      </div>
+    </section>
+
+    <section class="panel">
+      <div class="panel__title">Photo Verification</div>
+
+      <div class="field">
+        <label class="label" for="photoInput">Capture / Upload Photo</label>
+        <input id="photoInput" class="input" type="file" accept="image/*" capture="environment" />
+        <div class="hint">If prompted, allow camera access to capture a photo.</div>
+      </div>
+
+      <div id="photoPreviewWrap" class="photo" hidden>
+        <img id="photoPreview" alt="Selected photo preview" />
+        <button id="removePhotoBtn" class="btn btn--ghost" type="button">Remove Photo</button>
+      </div>
+
+      <div class="field">
+        <label class="label" for="descInput">Optional Description</label>
+        <textarea id="descInput" class="input" rows="3" placeholder="Describe the emergency (optional)…"></textarea>
+      </div>
+    </section>
+
+    <section class="panel">
+      <div class="panel__title">Outbox (Offline Queue)</div>
+      <div class="hint">Alerts are queued when offline and auto-sent once online.</div>
+      <div id="outboxList" class="outbox"></div>
+      <div class="controls">
+        <button id="retrySyncBtn" class="btn btn--ghost" type="button">Sync Now</button>
+        <button id="clearSentBtn" class="btn btn--ghost" type="button">Clear Sent</button>
+      </div>
+    </section>
+
+    <footer class="footer">
+      <div class="footer__small">© iALERT Pantukan — PWA Demo (Vanilla JS)</div>
+    </footer>
+  </main>
+
+  <script src="https://api.mapbox.com/mapbox-gl-js/v3.6.2/mapbox-gl.js"></script>
+  <script src="./app.js"></script>
+</body>
+</html>

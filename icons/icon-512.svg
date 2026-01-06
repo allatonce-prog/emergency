@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 512 512">
+  <defs>
+    <linearGradient id="g" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#ff1744"/>
+      <stop offset="1" stop-color="#b00020"/>
+    </linearGradient>
+  </defs>
+  <rect width="512" height="512" rx="108" fill="#0b0f14"/>
+  <circle cx="256" cy="256" r="198" fill="url(#g)" opacity="0.95"/>
+  <circle cx="256" cy="256" r="134" fill="#0b0f14" opacity="0.55"/>
+  <path d="M256 108c-38.5 0-69.7 31.2-69.7 69.7 0 54.6 69.7 159.4 69.7 159.4s69.7-104.8 69.7-159.4C325.7 139.2 294.5 108 256 108z" fill="#ffffff" opacity="0.95"/>
+  <circle cx="256" cy="178" r="24" fill="#ff1744"/>
+  <text x="256" y="432" text-anchor="middle" font-family="system-ui, -apple-system, Segoe UI, Roboto, Arial" font-size="62" font-weight="900" fill="#ffffff">iALERT</text>
+  <text x="256" y="472" text-anchor="middle" font-family="system-ui, -apple-system, Segoe UI, Roboto, Arial" font-size="22" font-weight="700" fill="#d4deeb">Pantukan</text>
+</svg>
