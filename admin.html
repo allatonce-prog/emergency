@@ -1,0 +1,104 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no" />
+  <meta name="theme-color" content="#b00020" />
+  <meta name="description" content="iALERT Pantukan Admin Dashboard - Monitor Emergency Response" />
+  
+  <!-- Security and mobile optimization -->
+  <meta http-equiv="X-UA-Compatible" content="IE=edge" />
+  <meta name="format-detection" content="telephone=no" />
+  <meta name="mobile-web-app-capable" content="yes" />
+
+  <title>iALERT Pantukan - Admin Dashboard</title>
+
+  <link rel="manifest" href="./manifest.json" />
+  <link rel="icon" href="./icons/icon-192.svg" type="image/svg+xml" />
+
+  <!-- iOS PWA support -->
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="iALERT Admin" />
+  <meta name="apple-touch-fullscreen" content="yes" />
+  <link rel="apple-touch-icon" href="./icons/icon-192.svg" />
+
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+  <link rel="stylesheet" href="./styles.css" />
+</head>
+<body>
+  <header class="app-header">
+    <div class="brand">
+      <div class="brand__title">iALERT Pantukan Admin</div>
+      <div class="brand__subtitle">Emergency Monitoring Dashboard</div>
+    </div>
+    <div class="header-controls">
+      <div class="admin-info">
+        <span id="adminName">Admin</span>
+        <button id="logoutBtn" class="btn btn--ghost btn--small">Logout</button>
+      </div>
+    </div>
+  </header>
+
+  <main class="app-main">
+    <!-- Statistics Panel -->
+    <section class="panel panel--primary">
+      <div class="panel__title">Emergency Statistics</div>
+      <div class="stats-grid">
+        <div class="stat-item">
+          <div class="stat__value" id="totalEmergencies">0</div>
+          <div class="stat__label">Total Emergencies</div>
+        </div>
+        <div class="stat-item">
+          <div class="stat__value" id="activeEmergencies">0</div>
+          <div class="stat__label">Active Today</div>
+        </div>
+        <div class="stat-item">
+          <div class="stat__value" id="avgResponseTime">--</div>
+          <div class="stat__label">Avg Response Time</div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Live Emergency Feed -->
+    <section class="panel">
+      <div class="panel__title">Live Emergency Feed</div>
+      <div class="feed-controls">
+        <button id="refreshBtn" class="btn btn--ghost btn--small">🔄 Refresh</button>
+        <button id="autoRefreshBtn" class="btn btn--primary btn--small">⚡ Auto Refresh: ON</button>
+      </div>
+      <div id="emergencyFeed" class="emergency-feed">
+        <div class="hint">No emergencies reported yet.</div>
+      </div>
+    </section>
+
+    <!-- Map View -->
+    <section class="panel">
+      <div class="panel__title">Emergency Locations</div>
+      <div class="map-wrap">
+        <div id="adminMap" class="map" aria-label="Emergency Locations Map"></div>
+        <div class="map-overlay">
+          <button id="mapZoomInBtn" class="map-btn" type="button" aria-label="Zoom in">+</button>
+          <button id="mapZoomOutBtn" class="map-btn" type="button" aria-label="Zoom out">−</button>
+          <button id="mapRecenterBtn" class="map-btn" type="button" aria-label="Recenter">◎</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- Emergency Details -->
+    <section class="panel">
+      <div class="panel__title">Emergency Details</div>
+      <div id="emergencyDetails" class="emergency-details">
+        <div class="hint">Select an emergency from the feed to view details.</div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="footer">
+    <div class="footer__small">© iALERT Pantukan Emergency Response System</div>
+  </footer>
+
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+  <script src="./admin.js"></script>
+</body>
+</html>

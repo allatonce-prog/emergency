@@ -1,0 +1,130 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no" />
+  <meta name="theme-color" content="#b00020" />
+  <meta name="description" content="iALERT Pantukan Login - Emergency Response System" />
+  
+  <!-- Security and mobile optimization -->
+  <meta http-equiv="X-UA-Compatible" content="IE=edge" />
+  <meta name="format-detection" content="telephone=no" />
+  <meta name="mobile-web-app-capable" content="yes" />
+
+  <title>iALERT Pantukan - Login</title>
+
+  <link rel="manifest" href="./manifest.json" />
+  <link rel="icon" href="./icons/icon-192.svg" type="image/svg+xml" />
+
+  <!-- iOS PWA support -->
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="iALERT" />
+  <meta name="apple-touch-fullscreen" content="yes" />
+  <link rel="apple-touch-icon" href="./icons/icon-192.svg" />
+
+  <link rel="stylesheet" href="./styles.css" />
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com">
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap" rel="stylesheet">
+</head>
+<body>
+  <div class="login-container">
+    <div class="login-card">
+      <div class="login-header">
+        <div class="logo">
+          <img src="./logo/logo.png" alt="iALERT Pantukan Logo" class="logo-image">
+          <div class="logo-text">
+            <h1>iALERT Pantukan</h1>
+            <p>Emergency Response System</p>
+          </div>
+        </div>
+      </div>
+
+      <div class="login-body">
+        <form class="login-form" id="loginForm">
+          <div class="form-group">
+            <label for="username" class="form-label">Username</label>
+            <div class="input-wrapper">
+              <input 
+                id="username" 
+                class="form-input" 
+                type="text" 
+                placeholder="Enter your username" 
+                autocomplete="username"
+                required
+              />
+              <span class="input-icon">👤</span>
+            </div>
+          </div>
+
+          <div class="form-group">
+            <label for="password" class="form-label">Password</label>
+            <div class="input-wrapper">
+              <input 
+                id="password" 
+                class="form-input" 
+                type="password" 
+                placeholder="Enter your password" 
+                autocomplete="current-password"
+                required
+              />
+              <span class="input-icon">🔒</span>
+            </div>
+          </div>
+
+          <button type="submit" class="login-btn">
+            Login
+          </button>
+        </form>
+        
+        <button type="button" class="forgot-password-btn" id="forgotPasswordBtn">
+          Forgot Password?
+        </button>
+      </div>
+
+      <!-- Forgot Password Modal -->
+      <div id="forgotPasswordModal" class="modal" hidden>
+        <div class="modal-content">
+          <div class="modal-header">
+            <h3>Reset Password</h3>
+            <button type="button" class="modal-close" id="closeModalBtn" aria-label="Close modal">×</button>
+          </div>
+          <div class="modal-body">
+            <p class="modal-description">Enter your username or email address to receive password reset instructions.</p>
+            <form id="forgotPasswordForm">
+              <div class="form-group">
+                <label for="resetEmail" class="form-label">Username or Email</label>
+                <div class="input-wrapper">
+                  <input 
+                    id="resetEmail" 
+                    class="form-input" 
+                    type="text" 
+                    placeholder="Enter your username or email" 
+                    required
+                  />
+                  <span class="input-icon">📧</span>
+                </div>
+              </div>
+              <button type="submit" class="reset-btn">
+                Send Reset Instructions
+              </button>
+            </form>
+          </div>
+        </div>
+      </div>
+
+      <div id="feedback" class="feedback" role="status" aria-live="polite"></div>
+    </div>
+
+    <footer class="login-footer">
+      <div class="footer-content">
+        <p>© iALERT Pantukan Emergency Response System</p>
+        <p class="footer-version">v1.0.0</p>
+      </div>
+    </footer>
+  </div>
+
+  <script src="./login.js"></script>
+</body>
+</html>

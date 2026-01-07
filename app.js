@@ -2,31 +2,21 @@
   app.js
   Core features:
   - Emergency button toggles a live GPS tracking session (Geolocation watchPosition)
-  - Captures photo (file input with capture) and optional description
+  - Captures photo (integrated camera) and optional description
   - Creates an alert record with timestamp + coordinates + photo
-  - Offline support: alerts are queued in IndexedDB and auto-synced when online
+  - Local-only storage: alerts are saved locally in IndexedDB
+  - No server required - completely offline-capable
 
   Note:
-  - This project is frontend-only. To actually send alerts to a real server, set ALERT_API_URL.
+  - This is a standalone local emergency response system.
+  - All data is stored locally on the device.
 */
 
 'use strict';
 
-// --- Configuration (set this to your backend endpoint if available) ---
-// Example: const ALERT_API_URL = 'https://your-api.example.com/alerts';
-const ALERT_API_URL = '';
-
-const MAPBOX_DEFAULT_ACCESS_TOKEN = 'pk.eyJ1IjoiZWpzZWd1aWRvIiwiYSI6ImNtaDdkOGJqODAyMzMya3Exb2ZyYWlmcXUifQ.UDeG5YHwJOAhFpc_tpDAuQ';
-const MAPBOX_STYLE = 'mapbox://styles/mapbox/streets-v12';
-
-function getMapboxAccessToken() {
-  const fromStorage = (localStorage.getItem('mapbox_access_token') || '').trim();
-  const token = fromStorage || MAPBOX_DEFAULT_ACCESS_TOKEN;
-
-  if (token.startsWith('sk.')) return { ok: false, reason: 'secret' };
-  if (!token.startsWith('pk.')) return { ok: false, reason: 'format' };
-  return { ok: true, token };
-}
+// --- Configuration ---
+// Local-only emergency response system - no server required
+const LOCAL_ONLY_MODE = true;
 
 // --- DOM ---
 const installBtn = document.getElementById('installBtn');
@@ -36,6 +26,8 @@ const emergencyControls = document.getElementById('emergencyControls');
 const endEmergencyBtn = document.getElementById('endEmergencyBtn');
 const sendAlertBtn = document.getElementById('sendAlertBtn');
 const feedback = document.getElementById('feedback');
+const logoutBtn = document.getElementById('logoutBtn');
+const userName = document.getElementById('userName');
 
 const netStatus = document.getElementById('netStatus');
 const gpsStatus = document.getElementById('gpsStatus');
@@ -44,10 +36,20 @@ const latVal = document.getElementById('latVal');
 const lonVal = document.getElementById('lonVal');
 const accVal = document.getElementById('accVal');
 
+// --- Camera Elements ---
 const photoInput = document.getElementById('photoInput');
 const photoPreviewWrap = document.getElementById('photoPreviewWrap');
 const photoPreview = document.getElementById('photoPreview');
 const removePhotoBtn = document.getElementById('removePhotoBtn');
+const cameraFeed = document.getElementById('cameraFeed');
+const photoCanvas = document.getElementById('photoCanvas');
+const startCameraBtn = document.getElementById('startCameraBtn');
+const capturePhotoBtn = document.getElementById('capturePhotoBtn');
+const switchCameraBtn = document.getElementById('switchCameraBtn');
+const uploadBtn = document.getElementById('uploadBtn');
+const retakePhotoBtn = document.getElementById('retakePhotoBtn');
+const cameraControls = document.getElementById('cameraControls');
+const fallbackUpload = document.getElementById('fallbackUpload');
 
 const descInput = document.getElementById('descInput');
 
@@ -68,6 +70,28 @@ let geoWatchId = null;
 let lastPosition = null;
 let selectedPhotoBlob = null;
 let mapHintMessage = '';
+let cameraStream = null;
+let currentCamera = 'environment'; // 'environment' or 'user'
+let cameraSupported = false;
+
+// --- Authentication ---
+function checkAuth() {
+  const user = sessionStorage.getItem('ialert_user');
+  const role = sessionStorage.getItem('ialert_role');
+  
+  if (!user || role !== 'user') {
+    window.location.href = './login.html';
+    return false;
+  }
+  
+  userName.textContent = user;
+  return true;
+}
+
+function logout() {
+  sessionStorage.clear();
+  window.location.href = './login.html';
+}
 
 // --- Service Worker registration ---
 if ('serviceWorker' in navigator) {
@@ -108,136 +132,72 @@ function updateNetworkUI() {
 }
 window.addEventListener('online', () => {
   updateNetworkUI();
-  syncOutbox();
-  initMapbox();
+  initLeafletMap();
 });
 window.addEventListener('offline', updateNetworkUI);
 updateNetworkUI();
 
-// --- Mapbox GL JS 3D Map ---
+// --- Leaflet Map ---
 let map = null;
 let mapMarker = null;
 let mapReady = false;
+
+// Pantukan, Davao de Oro coordinates
+const PANTUKAN_COORDS = [7.4333, 125.9833]; // [latitude, longitude] - Main Pantukan area
 
 function setMapHint(msg) {
   mapHintMessage = msg || '';
   updateNetworkUI();
 }
 
-function initMapbox() {
+function initLeafletMap() {
   if (map) return;
-  if (!navigator.onLine) return;
-  if (!('mapboxgl' in window)) {
-    setMapHint('Map failed to load: Mapbox library not available. Hard refresh / clear cache and try again.');
+  if (!('L' in window)) {
+    setMapHint('Map failed to load: Leaflet library not available. Hard refresh / clear cache and try again.');
     return;
   }
 
-  const tok = getMapboxAccessToken();
-  if (!tok.ok) {
-    if (tok.reason === 'secret') {
-      setMapHint('Invalid Mapbox token: do not use secret (sk.*) tokens in a browser app. Create a public (pk.*) token.');
-    } else {
-      setMapHint('Invalid Mapbox token format. Use a public token starting with pk.*');
-    }
-    return;
+  map = L.map(mapEl, {
+    center: PANTUKAN_COORDS,
+    zoom: 13,
+    zoomControl: false
+  });
+
+  L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+    attribution: '© OpenStreetMap contributors',
+    maxZoom: 19
+  }).addTo(map);
+
+  mapMarker = L.marker(PANTUKAN_COORDS, {
+    icon: L.divIcon({
+      className: 'emergency-marker',
+      html: '<div style="background-color: #ff1744; width: 12px; height: 12px; border-radius: 50%; border: 2px solid white; box-shadow: 0 2px 4px rgba(0,0,0,0.3);"></div>',
+      iconSize: [16, 16],
+      iconAnchor: [8, 8]
+    })
+  }).addTo(map);
+
+  mapReady = true;
+  setMapHint('');
+
+  if (lastPosition) {
+    const { latitude, longitude } = lastPosition.coords;
+    mapMarker.setLatLng([latitude, longitude]);
+    map.setView([latitude, longitude], 15);
   }
-
-  if (typeof window.mapboxgl.supported === 'function' && !window.mapboxgl.supported()) {
-    setMapHint('3D map is not supported on this device/browser (WebGL not available).');
-    return;
-  }
-
-  window.mapboxgl.accessToken = tok.token;
-
-  map = new window.mapboxgl.Map({
-    container: mapEl,
-    style: MAPBOX_STYLE,
-    center: [125.95, 7.15],
-    zoom: 15.5,
-    pitch: 60,
-    bearing: -20,
-    antialias: true
-  });
-
-  map.on('error', (e) => {
-    const msg = (e && e.error && e.error.message) ? e.error.message : 'Unknown map error';
-    setMapHint(`Map error: ${msg}`);
-  });
-
-  map.on('load', () => {
-    mapReady = true;
-    setMapHint('');
-
-    try {
-      map.addSource('mapbox-dem', {
-        type: 'raster-dem',
-        url: 'mapbox://mapbox.mapbox-terrain-dem-v1',
-        tileSize: 512,
-        maxzoom: 14
-      });
-      map.setTerrain({ source: 'mapbox-dem', exaggeration: 1.35 });
-
-      map.addLayer({
-        id: 'sky',
-        type: 'sky',
-        paint: {
-          'sky-type': 'atmosphere',
-          'sky-atmosphere-sun': [0.0, 0.0],
-          'sky-atmosphere-sun-intensity': 8
-        }
-      });
-    } catch (e) {
-      // ignore if style does not support these sources/layers
-    }
-
-    try {
-      map.addLayer(
-        {
-          id: '3d-buildings',
-          source: 'composite',
-          'source-layer': 'building',
-          filter: ['==', 'extrude', 'true'],
-          type: 'fill-extrusion',
-          minzoom: 15,
-          paint: {
-            'fill-extrusion-color': '#94a3b8',
-            'fill-extrusion-height': ['coalesce', ['get', 'height'], 0],
-            'fill-extrusion-base': ['coalesce', ['get', 'min_height'], 0],
-            'fill-extrusion-opacity': 0.55
-          }
-        },
-        'waterway-label'
-      );
-    } catch (e) {
-      // ignore if the layer insertion point doesn't exist for this style
-    }
-
-    mapMarker = new window.mapboxgl.Marker({ color: '#ff1744' })
-      .setLngLat([125.95, 7.15])
-      .addTo(map);
-
-    if (lastPosition) {
-      const { latitude, longitude } = lastPosition.coords;
-      mapMarker.setLngLat([longitude, latitude]);
-      map.jumpTo({ center: [longitude, latitude] });
-    }
-  });
 }
 
-initMapbox();
+initLeafletMap();
 
 zoomInBtn.addEventListener('click', () => {
-  if (map) map.zoomTo(map.getZoom() + 1, { duration: 250 });
+  if (map) map.zoomIn();
 });
 zoomOutBtn.addEventListener('click', () => {
-  if (map) map.zoomTo(map.getZoom() - 1, { duration: 250 });
+  if (map) map.zoomOut();
 });
 recenterBtn.addEventListener('click', () => {
   if (map && lastPosition) {
-    map.easeTo({
-      center: [lastPosition.coords.longitude, lastPosition.coords.latitude],
-      duration: 350
-    });
+    map.setView([lastPosition.coords.latitude, lastPosition.coords.longitude], 15);
   }
 });
 
@@ -329,7 +289,7 @@ async function renderOutbox() {
   items.sort((a, b) => b.createdAt - a.createdAt);
 
   if (!items.length) {
-    outboxList.innerHTML = '<div class="hint">No queued alerts.</div>';
+    outboxList.innerHTML = '<div class="hint">No saved alerts.</div>';
     return;
   }
 
@@ -339,10 +299,7 @@ async function renderOutbox() {
     const wrap = document.createElement('div');
     wrap.className = 'outbox-item';
 
-    const tagClass = item.status === 'queued' ? 'tag tag--queued'
-      : item.status === 'sent' ? 'tag tag--sent'
-      : item.status === 'sending' ? 'tag tag--sending'
-      : 'tag tag--failed';
+    const tagClass = item.status === 'saved' ? 'tag tag--saved' : 'tag tag--failed';
 
     wrap.innerHTML = `
       <div class="outbox-item__top">
@@ -359,23 +316,181 @@ async function renderOutbox() {
   }
 }
 
-// --- Photo handling ---
-photoInput.addEventListener('change', async () => {
-  const file = photoInput.files && photoInput.files[0];
-  if (!file) return;
+// --- Camera Integration ---
+async function checkCameraSupport() {
+  if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+    cameraSupported = false;
+    return false;
+  }
+  
+  try {
+    const stream = await navigator.mediaDevices.getUserMedia({ 
+      video: { facingMode: 'environment' } 
+    });
+    stream.getTracks().forEach(track => track.stop());
+    cameraSupported = true;
+    return true;
+  } catch (error) {
+    cameraSupported = false;
+    return false;
+  }
+}
 
-  // Store as Blob (better than base64 for size). We'll also show a preview using an object URL.
-  selectedPhotoBlob = file;
-  const url = URL.createObjectURL(file);
-  photoPreview.src = url;
-  photoPreviewWrap.hidden = false;
-});
+async function startCamera() {
+  if (!cameraSupported) {
+    setFeedback('Camera not supported on this device. Use file upload instead.', 'warn');
+    return;
+  }
 
-removePhotoBtn.addEventListener('click', () => {
+  try {
+    // Stop any existing stream
+    if (cameraStream) {
+      cameraStream.getTracks().forEach(track => track.stop());
+    }
+
+    // Enhanced constraints for mobile compatibility
+    const constraints = {
+      video: {
+        facingMode: currentCamera,
+        width: { ideal: 1280, max: 1920 },
+        height: { ideal: 720, max: 1080 },
+        frameRate: { ideal: 30, max: 60 }
+      },
+      audio: false
+    };
+
+    // iOS Safari compatibility: try different constraint sets
+    let stream = null;
+    try {
+      stream = await navigator.mediaDevices.getUserMedia(constraints);
+    } catch (iOSerror) {
+      // Fallback for iOS Safari
+      const iOSconstraints = {
+        video: {
+          facingMode: currentCamera,
+          width: { ideal: 640 },
+          height: { ideal: 480 }
+        },
+        audio: false
+      };
+      stream = await navigator.mediaDevices.getUserMedia(iOSconstraints);
+    }
+
+    cameraStream = stream;
+    cameraFeed.srcObject = cameraStream;
+    
+    // Wait for video to be ready
+    cameraFeed.onloadedmetadata = () => {
+      cameraFeed.play();
+      
+      // Show video feed and capture controls
+      cameraFeed.style.display = 'block';
+      startCameraBtn.style.display = 'none';
+      capturePhotoBtn.style.display = 'inline-block';
+      switchCameraBtn.style.display = 'inline-block';
+      fallbackUpload.style.display = 'none';
+      
+      setFeedback('Camera ready. Tap capture to take photo.', 'ok');
+    };
+    
+  } catch (error) {
+    console.error('Camera error:', error);
+    
+    // More specific error messages for mobile
+    let errorMessage = 'Camera access denied. Use file upload instead.';
+    if (error.name === 'NotAllowedError') {
+      errorMessage = 'Camera permission denied. Please enable camera access in browser settings.';
+    } else if (error.name === 'NotFoundError') {
+      errorMessage = 'No camera found. Use file upload instead.';
+    } else if (error.name === 'NotReadableError') {
+      errorMessage = 'Camera is already in use by another app.';
+    }
+    
+    setFeedback(errorMessage, 'warn');
+    fallbackUpload.style.display = 'block';
+  }
+}
+
+function stopCamera() {
+  if (cameraStream) {
+    cameraStream.getTracks().forEach(track => track.stop());
+    cameraStream = null;
+  }
+  
+  cameraFeed.style.display = 'none';
+  capturePhotoBtn.style.display = 'none';
+  switchCameraBtn.style.display = 'none';
+  startCameraBtn.style.display = 'inline-block';
+  fallbackUpload.style.display = 'block';
+}
+
+async function switchCamera() {
+  currentCamera = currentCamera === 'environment' ? 'user' : 'environment';
+  await startCamera();
+}
+
+function capturePhoto() {
+  if (!cameraStream) return;
+
+  const context = photoCanvas.getContext('2d');
+  photoCanvas.width = cameraFeed.videoWidth;
+  photoCanvas.height = cameraFeed.videoHeight;
+  context.drawImage(cameraFeed, 0, 0);
+  
+  photoCanvas.toBlob((blob) => {
+    selectedPhotoBlob = blob;
+    const url = URL.createObjectURL(blob);
+    photoPreview.src = url;
+    photoPreviewWrap.hidden = false;
+    
+    stopCamera();
+    setFeedback('Photo captured successfully.', 'ok');
+  }, 'image/jpeg', 0.8);
+}
+
+function clearPhoto() {
   selectedPhotoBlob = null;
   photoInput.value = '';
   photoPreview.src = '';
   photoPreviewWrap.hidden = true;
+  stopCamera();
+}
+
+// --- Camera Event Listeners ---
+startCameraBtn.addEventListener('click', startCamera);
+capturePhotoBtn.addEventListener('click', capturePhoto);
+switchCameraBtn.addEventListener('click', switchCamera);
+retakePhotoBtn.addEventListener('click', () => {
+  clearPhoto();
+  startCamera();
+});
+
+removePhotoBtn.addEventListener('click', clearPhoto);
+
+uploadBtn.addEventListener('click', () => {
+  photoInput.click();
+});
+
+photoInput.addEventListener('change', async () => {
+  const file = photoInput.files && photoInput.files[0];
+  if (!file) return;
+
+  selectedPhotoBlob = file;
+  const url = URL.createObjectURL(file);
+  photoPreview.src = url;
+  photoPreviewWrap.hidden = false;
+  
+  stopCamera();
+  setFeedback('Photo uploaded successfully.', 'ok');
+});
+
+// Initialize camera support check
+checkCameraSupport().then(supported => {
+  if (!supported) {
+    startCameraBtn.disabled = true;
+    startCameraBtn.textContent = '📷 Camera Not Supported';
+    setFeedback('Camera not available. Use file upload instead.', 'warn');
+  }
 });
 
 // --- Geolocation tracking ---
@@ -386,8 +501,8 @@ function updatePositionUI(position) {
   accVal.textContent = `${Math.round(accuracy)} m`;
 
   if (map && mapReady) {
-    if (mapMarker) mapMarker.setLngLat([longitude, latitude]);
-    map.easeTo({ center: [longitude, latitude], duration: 300 });
+    if (mapMarker) mapMarker.setLatLng([latitude, longitude]);
+    map.setView([latitude, longitude], 15);
   }
 }
 
@@ -399,21 +514,57 @@ function startTracking() {
 
   gpsStatus.textContent = 'Requesting permission…';
 
-  geoWatchId = navigator.geolocation.watchPosition(
+  // Enhanced GPS options for mobile devices
+  const options = {
+    enableHighAccuracy: true,
+    maximumAge: 0, // Force fresh location
+    timeout: 20000, // Longer timeout for mobile GPS
+    desiredAccuracy: 10 // Target 10m accuracy
+  };
+
+  // Request high-accuracy position first
+  navigator.geolocation.getCurrentPosition(
     (pos) => {
       lastPosition = pos;
       gpsStatus.textContent = 'Tracking';
       updatePositionUI(pos);
+      setFeedback('GPS acquired successfully.', 'ok');
+      
+      // Start continuous tracking after initial fix
+      geoWatchId = navigator.geolocation.watchPosition(
+        (watchPos) => {
+          lastPosition = watchPos;
+          updatePositionUI(watchPos);
+        },
+        (watchErr) => {
+          console.warn('GPS watch error:', watchErr);
+          // Don't show error for watch position, just continue with last known position
+        },
+        options
+      );
     },
     (err) => {
       gpsStatus.textContent = 'Error';
-      setFeedback(`GPS error: ${err.message}`, 'err');
+      let errorMsg = 'GPS error';
+      
+      // Mobile-specific error handling
+      switch(err.code) {
+        case err.PERMISSION_DENIED:
+          errorMsg = 'Location permission denied. Please enable location services in settings.';
+          break;
+        case err.POSITION_UNAVAILABLE:
+          errorMsg = 'Location information unavailable. Please check GPS/Wi-Fi connection.';
+          break;
+        case err.TIMEOUT:
+          errorMsg = 'Location request timed out. Please try again in an open area.';
+          break;
+        default:
+          errorMsg = `GPS error: ${err.message}`;
+      }
+      
+      setFeedback(errorMsg, 'err');
     },
-    {
-      enableHighAccuracy: true,
-      maximumAge: 1000,
-      timeout: 15000
-    }
+    options
   );
 }
 
@@ -431,7 +582,7 @@ function setEmergencyActive(active) {
 
   if (active) {
     emergencyBtnSubtitle.textContent = 'Emergency is ACTIVE • Tracking location…';
-    setFeedback('Emergency mode started. Confirm photo/description then tap “Send Alert”.', 'warn');
+    setFeedback('Emergency mode started. Confirm photo/description then tap "Save Alert".', 'warn');
     startTracking();
   } else {
     emergencyBtnSubtitle.textContent = 'Tap once to start';
@@ -449,95 +600,46 @@ endEmergencyBtn.addEventListener('click', () => {
   setFeedback('Emergency mode ended.', 'muted');
 });
 
-// --- Alert creation + sending ---
+// --- Alert creation + local storage ---
 function makeId() {
   return `ALERT_${Date.now()}_${Math.random().toString(16).slice(2)}`;
 }
 
-async function queueAlert(payload, photoBlob) {
+async function saveAlert(payload, photoBlob) {
   const item = {
     id: makeId(),
     createdAt: Date.now(),
-    status: navigator.onLine ? 'sending' : 'queued',
+    status: 'saved',
     payload,
     photo: photoBlob || null,
-    lastError: null
+    lastError: null,
+    user: sessionStorage.getItem('ialert_user') || 'Anonymous'
   };
 
   await putOutbox(item);
   await renderOutbox();
-
+  
+  // Notify admin dashboard of new emergency
+  notifyAdminNewEmergency(item);
+  
   return item;
 }
 
-async function sendToServer(item) {
-  // If no backend is configured, simulate a "send" for demo/research purposes.
-  if (!ALERT_API_URL) {
-    await new Promise((r) => setTimeout(r, 700));
-    return { ok: true, demo: true };
-  }
-
-  // Send JSON + photo (multipart/form-data)
-  const form = new FormData();
-  form.append('timestamp', String(item.payload.timestamp));
-  form.append('lat', String(item.payload.lat));
-  form.append('lon', String(item.payload.lon));
-  form.append('accuracy', String(item.payload.accuracy));
-  form.append('description', item.payload.description || '');
-  if (item.photo) form.append('photo', item.photo, 'verification.jpg');
-
-  const res = await fetch(ALERT_API_URL, {
-    method: 'POST',
-    body: form
-  });
-
-  if (!res.ok) {
-    const text = await res.text().catch(() => '');
-    throw new Error(`Server responded ${res.status}. ${text}`.trim());
-  }
-
-  return { ok: true };
-}
-
-async function trySendItem(item) {
-  if (!navigator.onLine) {
-    await updateOutbox(item.id, { status: 'queued' });
-    return;
-  }
-
-  await updateOutbox(item.id, { status: 'sending', lastError: null });
-  await renderOutbox();
-
-  try {
-    await sendToServer(item);
-    await updateOutbox(item.id, { status: 'sent', sentAt: Date.now(), lastError: null });
-  } catch (e) {
-    await updateOutbox(item.id, { status: 'failed', lastError: String(e && e.message ? e.message : e) });
-  }
-
-  await renderOutbox();
-}
-
-async function syncOutbox() {
-  const items = await getAllOutbox();
-  const pending = items.filter((i) => i.status === 'queued' || i.status === 'failed');
-
-  if (!pending.length) {
-    setFeedback('Outbox is already synced.', 'ok');
-    return;
-  }
-
-  if (!navigator.onLine) {
-    setFeedback('You are offline. Alerts will sync automatically when online.', 'warn');
-    return;
-  }
-
-  setFeedback(`Syncing ${pending.length} alert(s)…`, 'muted');
-  for (const item of pending) {
-    await trySendItem(item);
-  }
-
-  setFeedback('Sync complete.', 'ok');
+function notifyAdminNewEmergency(emergency) {
+  // Store notification for admin dashboard
+  const notification = {
+    type: 'new_emergency',
+    emergency: emergency,
+    timestamp: Date.now()
+  };
+  
+  // Use localStorage for cross-tab communication
+  localStorage.setItem('ialert_admin_notification', JSON.stringify(notification));
+  
+  // Trigger storage event for admin dashboard
+  setTimeout(() => {
+    localStorage.removeItem('ialert_admin_notification');
+  }, 100);
 }
 
 sendAlertBtn.addEventListener('click', async () => {
@@ -555,43 +657,39 @@ sendAlertBtn.addEventListener('click', async () => {
   };
 
   if (!selectedPhotoBlob) {
-    setFeedback('Please capture/upload a photo for verification before sending.', 'warn');
+    setFeedback('Please capture/upload a photo for verification before saving.', 'warn');
     return;
   }
 
-  const item = await queueAlert(payload, selectedPhotoBlob);
+  setFeedback('Saving emergency alert…', 'muted');
+  const item = await saveAlert(payload, selectedPhotoBlob);
+  setFeedback('Emergency alert saved locally.', 'ok');
 
-  if (navigator.onLine) {
-    setFeedback('Sending alert…', 'muted');
-    await trySendItem(item);
-
-    const updated = (await getAllOutbox()).find((x) => x.id === item.id);
-    if (updated && updated.status === 'sent') {
-      setFeedback('Alert sent successfully.', 'ok');
-    } else {
-      setFeedback('Alert queued/failed. It will retry when online (or tap “Sync Now”).', 'warn');
-    }
-  } else {
-    setFeedback('Offline: alert queued. It will automatically sync when internet is restored.', 'warn');
-  }
+  // Reset form
+  selectedPhotoBlob = null;
+  photoInput.value = '';
+  photoPreview.src = '';
+  photoPreviewWrap.hidden = true;
+  descInput.value = '';
+  
+  // End emergency mode
+  setEmergencyActive(false);
 });
-
-retrySyncBtn.addEventListener('click', syncOutbox);
 
 clearSentBtn.addEventListener('click', async () => {
   const items = await getAllOutbox();
-  const sent = items.filter((i) => i.status === 'sent');
-  for (const item of sent) {
+  const saved = items.filter((i) => i.status === 'saved');
+  for (const item of saved) {
     await deleteOutbox(item.id);
   }
   await renderOutbox();
-  setFeedback(`Cleared ${sent.length} sent alert(s).`, 'ok');
+  setFeedback(`Cleared ${saved.length} saved alert(s).`, 'ok');
 });
 
-// Initial render
-renderOutbox();
+// --- Authentication Event Listeners ---
+logoutBtn.addEventListener('click', logout);
 
-// If user opens app while already online, attempt a quick sync of failed/queued items
-if (navigator.onLine) {
-  syncOutbox().catch(() => null);
+// --- Initialize ---
+if (checkAuth()) {
+  renderOutbox();
 }

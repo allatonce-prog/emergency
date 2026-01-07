@@ -27,4 +27,7 @@
       "purpose": "maskable"
     }
   ]
+  ,
+  "permissions": ["geolocation", "camera"],
+  "prefer_related_applications": false
 }

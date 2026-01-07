@@ -2,9 +2,14 @@
 <html lang="en">
 <head>
   <meta charset="utf-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no" />
   <meta name="theme-color" content="#b00020" />
   <meta name="description" content="iALERT Pantukan: A Mobile Emergency Response Application Using Real-Time Location Tracking and Photo Verification System." />
+  
+  <!-- Security and mobile optimization -->
+  <meta http-equiv="X-UA-Compatible" content="IE=edge" />
+  <meta name="format-detection" content="telephone=no" />
+  <meta name="mobile-web-app-capable" content="yes" />
 
   <title>iALERT Pantukan</title>
 
@@ -15,8 +20,10 @@
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
   <meta name="apple-mobile-web-app-title" content="iALERT" />
+  <meta name="apple-touch-fullscreen" content="yes" />
+  <link rel="apple-touch-icon" href="./icons/icon-192.svg" />
 
-  <link href="https://api.mapbox.com/mapbox-gl-js/v3.6.2/mapbox-gl.css" rel="stylesheet" />
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
   <link rel="stylesheet" href="./styles.css" />
 </head>
 <body>
@@ -24,6 +31,12 @@
     <div class="brand">
       <div class="brand__title">iALERT Pantukan</div>
       <div class="brand__subtitle">Emergency Response • Real-Time Location • Photo Verification</div>
+    </div>
+    <div class="header-controls">
+      <div class="user-info">
+        <span id="userName">User</span>
+        <button id="logoutBtn" class="btn btn--ghost btn--small">Logout</button>
+      </div>
     </div>
     <button id="installBtn" class="btn btn--ghost" hidden>Install</button>
   </header>
@@ -48,7 +61,7 @@
 
       <div id="emergencyControls" class="controls" hidden>
         <button id="endEmergencyBtn" class="btn btn--danger" type="button">End Emergency</button>
-        <button id="sendAlertBtn" class="btn btn--primary" type="button">Send Alert</button>
+        <button id="sendAlertBtn" class="btn btn--primary" type="button">Save Alert</button>
       </div>
 
       <div id="feedback" class="feedback" role="status" aria-live="polite"></div>
@@ -87,14 +100,33 @@
       <div class="panel__title">Photo Verification</div>
 
       <div class="field">
-        <label class="label" for="photoInput">Capture / Upload Photo</label>
-        <input id="photoInput" class="input" type="file" accept="image/*" capture="environment" />
-        <div class="hint">If prompted, allow camera access to capture a photo.</div>
+        <label class="label">Photo Verification</label>
+        
+        <div id="cameraContainer">
+          <video id="cameraFeed" autoplay playsinline style="width: 100%; max-height: 200px; object-fit: cover; border-radius: 8px; display: none;"></video>
+          <canvas id="photoCanvas" style="display: none;"></canvas>
+          
+          <div id="cameraControls" class="controls">
+            <button id="startCameraBtn" class="btn btn--primary" type="button">📷 Open Camera</button>
+            <button id="capturePhotoBtn" class="btn btn--primary" type="button" style="display: none;">📸 Capture Photo</button>
+            <button id="switchCameraBtn" class="btn btn--ghost" type="button" style="display: none;">🔄 Switch Camera</button>
+          </div>
+          
+          <div id="fallbackUpload" style="margin-top: 10px;">
+            <input id="photoInput" class="input" type="file" accept="image/*" capture="environment" style="display: none;" />
+            <button id="uploadBtn" class="btn btn--ghost" type="button">📁 Or Upload from Gallery</button>
+          </div>
+        </div>
+        
+        <div class="hint">Allow camera access for instant photo capture, or upload from gallery.</div>
       </div>
 
       <div id="photoPreviewWrap" class="photo" hidden>
-        <img id="photoPreview" alt="Selected photo preview" />
-        <button id="removePhotoBtn" class="btn btn--ghost" type="button">Remove Photo</button>
+        <img id="photoPreview" alt="Selected photo preview" style="width: 100%; border-radius: 8px;" />
+        <div class="controls" style="margin-top: 10px;">
+          <button id="removePhotoBtn" class="btn btn--ghost" type="button">🗑️ Remove Photo</button>
+          <button id="retakePhotoBtn" class="btn btn--primary" type="button">📷 Retake Photo</button>
+        </div>
       </div>
 
       <div class="field">
@@ -104,21 +136,20 @@
     </section>
 
     <section class="panel">
-      <div class="panel__title">Outbox (Offline Queue)</div>
-      <div class="hint">Alerts are queued when offline and auto-sent once online.</div>
+      <div class="panel__title">Local Alert History</div>
+      <div class="hint">All emergency alerts are saved locally on your device.</div>
       <div id="outboxList" class="outbox"></div>
       <div class="controls">
-        <button id="retrySyncBtn" class="btn btn--ghost" type="button">Sync Now</button>
-        <button id="clearSentBtn" class="btn btn--ghost" type="button">Clear Sent</button>
+        <button id="clearSentBtn" class="btn btn--ghost" type="button">Clear Saved</button>
       </div>
     </section>
 
     <footer class="footer">
-      <div class="footer__small">© iALERT Pantukan — PWA Demo (Vanilla JS)</div>
+      <div class="footer__small">© iALERT Pantukan Emergency Response System</div>
     </footer>
   </main>
 
-  <script src="https://api.mapbox.com/mapbox-gl-js/v3.6.2/mapbox-gl.js"></script>
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
   <script src="./app.js"></script>
 </body>
 </html>
